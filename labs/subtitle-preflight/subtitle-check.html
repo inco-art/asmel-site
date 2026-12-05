@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Субтитры перед сдачей · INCO HUB</title>
+<style>
+:root{color-scheme:dark;--bg:#101820;--card:#1b2731;--txt:#f5f4ed;--muted:#c0c9cc;--line:#52636c;--gold:#ffda8a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.53 system-ui,sans-serif}
+main{width:min(100% - 2rem,48rem);margin:clamp(2rem,8vw,5rem) auto}
+header p:first-child{color:var(--gold);font-size:.84rem;letter-spacing:.13em;font-weight:700}
+h1{font-size:clamp(1.95rem,7vw,3.55rem);line-height:1.04;margin:.25em 0;letter-spacing:-.04em}
+header p,h2 + p,.hint{color:var(--muted)}section{background:var(--card);padding:clamp(1rem,4vw,1.8rem);border-radius:1rem;margin-top:1.1rem;border:1px solid var(--line)}
+.settings,.actions{display:flex;flex-wrap:wrap;gap:.8rem;margin:.9rem 0}.settings label{flex:1 1 11rem}.actions button{flex:0 1 auto}
+label{display:block;font-weight:650}input{display:block;margin:.35rem 0 0;width:100%;min-width:0}input,button{font:inherit;padding:.62rem .75rem;border-radius:.5rem;border:1px solid var(--line);background:#101820;color:var(--txt)}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}
+.primary{color:#172126;background:var(--gold);border-color:var(--gold);font-weight:750}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}input::file-selector-button{color:var(--txt);background:#2c3b48;border:1px solid var(--line);border-radius:.32rem;padding:.3rem .6rem;margin-right:.65rem}
+li{margin:.5rem 0;overflow-wrap:anywhere}ul{padding-inline-start:1.4rem}footer{margin-top:1.1rem;color:var(--muted);font-size:.84rem}[hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<header><p>INCO HUB · ИНСТРУМЕНТ ВИДЕОСТУДИИ</p><h1>Субтитры перед сдачей</h1>
+<p>Проверьте SRT, прежде чем отправить ролик. Файл остаётся на вашем устройстве.</p></header>
+<section aria-label="Настройки проверки">
+<label for="src">Файл .srt в UTF-8</label><input id="src" type="file" accept=".srt,text/plain" aria-describedby="hint">
+<div class="settings">
+<label>Длина ролика, сек. (необязательно)<input id="length" inputmode="decimal" placeholder="28 или 28,5"></label>
+<label>Порог скорости, знаков/сек.<input id="cps" inputmode="decimal" value="17"></label>
+</div>
+<p class="hint" id="hint">Файл до 2 МиБ. Порог скорости можно подстроить под техзадание.</p>
+<div class="actions"><button id="run" class="primary" type="button">Проверить файл</button><button id="example" type="button">Показать пример</button></div>
+</section>
+<section aria-label="Результат">
+<h2>Результат</h2><p id="status" role="status">Выберите файл или откройте пример.</p>
+<ul id="results"></ul><div class="actions"><button id="download" type="button" disabled>Скачать отчёт TXT</button></div>
+</section>
+<footer>Не изменяет субтитры. Не проверяет дикцию, синхронизацию с речью и размещение текста в кадре.</footer>
+</main>
+<script id="core">
+function inspect(src, videoMs=null, limit=17) {
+  const issues=[], cues=[];
+  const put=(code,line,message)=>issues.push({code,line,message});
+  const rows=src.replace(/^\uFEFF/,'').split(/\r\n|\n|\r/);
+  const ts='(\\d{2,}):([0-5]\\d):([0-5]\\d)[,.](\\d{3})';
+  const timing=new RegExp('^'+ts+'\\s+-->\\s+'+ts+'(?:\\s+(?:X1|X2|Y1|Y2):\\d+(?:\\s+(?:X1|X2|Y1|Y2):\\d+)*)?$');
+  const ms=(m,i)=>(((+m[i]*60 + +m[i+1])*60 + +m[i+2])*1000 + +m[i+3]);
+  const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
+  let previous=-1, blocks=0;
+  for(let i=0;i<rows.length;) {
+    if(!rows[i].trim()){i++;continue}
+    const index=/^\s*\d+\s*$/.test(rows[i]);
+    const start=i;
+    while(i<rows.length&&rows[i].trim())i++;
+    const timeLine=start+(index?1:0), line=timeLine+1;
+    const match=timeLine<i?timing.exec(rows[timeLine].trim()):null;
+    blocks++;
+    if(!match){put('format',timeLine<i?line:start+1,'Не удалось прочитать время. Формат: 00:00:01,000 --> 00:00:02,000.');continue}
+    const from=ms(match,1), to=ms(match,5);
+    if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||to<=from){put('span',line,'Конец должен быть позже начала; время должно быть корректным.');continue}
+    if(from<previous)put('order',line,'Этот блок начинается раньше предыдущего блока в файле.');
+    previous=from;
+    cues.push({from,to,line});
+    if(videoMs!==null&&to>videoMs)put('after',line,'Субтитр заканчивается после конца ролика ('+(to/1000).toFixed(3)+' с).');
+    const words=rows.slice(timeLine+1,i).join(' ').replace(/<\/?(?:i|b|u|s|font)(?:\s+[^>]*)?>/gi,'').replace(/\s+/g,' ').trim();
+    if(!words){put('text',line,'В блоке нет текста.');continue}
+    const chars=segmenter?Array.from(segmenter.segment(words)).length:Array.from(words).length;
+    const rate=chars*1000/(to-from);
+    if(rate>limit)put('fast',line,'Быстрое чтение: '+rate.toFixed(1)+' зн./с при пороге '+limit+'.');
+  }
+  if(!blocks)put('empty',1,'Файл пуст.');
+  let active=null;
+  for(const cue of cues.slice().sort((x,y)=>x.from-y.from||x.line-y.line)){
+    if(active && cue.from<active.to)put('overlap',cue.line,'Перекрывается с блоком на строке '+active.line+'.');
+    if(!active||cue.to>active.to)active=cue;
+  }
+  issues.sort((x,y)=>x.line-y.line);
+  return {issues,blocks};
+}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+let report='', sequence=0;
+function settings(input){
+  const n=input.value.trim().replace(',','.');
+  return n===''?null:/^\d+(?:\.\d{1,3})?$/.test(n)?Number(n):NaN;
+}
+function reset(message){
+  report='';$('download').disabled=true;$('results').replaceChildren();$('status').textContent=message;
+}
+function display(src,name,length,limit){
+  const r=inspect(src,length===null?null:Math.round(length*1000),limit);
+  const summary='Блоков: '+r.blocks+'. Замечаний: '+r.issues.length+'.';
+  $('status').textContent=summary+(r.issues.length?'':' Проверенные правила не нарушены.');
+  const frag=document.createDocumentFragment();
+  for(const x of r.issues.slice(0,200)){
+    const li=document.createElement('li');
+    li.textContent='Строка '+x.line+': '+x.message;frag.append(li);
+  }
+  if(r.issues.length>200){
+    const li=document.createElement('li');li.textContent='На экране первые 200. Все замечания есть в TXT.';frag.append(li);
+  }
+  $('results').replaceChildren(frag);
+  report=['INCO HUB — проверка SRT',name,summary,'Порог: '+limit+' зн./с','Длина ролика: '+(length===null?'не задана':length+' с'),'',
+    ...r.issues.map(x=>'Строка '+x.line+': '+x.message)].join('\n')+'\n';
+  $('download').disabled=false;
+}
+$('run').addEventListener('click',async()=>{
+  const ticket=++sequence, file=$('src').files[0];
+  const length=settings($('length')),limit=settings($('cps'));
+  if(!file){reset('Сначала выберите файл SRT.');return}
+  if(file.size>2*1024*1024){reset('Файл больше 2 МиБ.');return}
+  if((length!==null&&(!Number.isFinite(length)||length<=0||length>864000))||!Number.isFinite(limit)||limit<1||limit>200){
+    reset('Введите длину в секундах и порог от 1 до 200 знаков в секунду.');return;
+  }
+  reset('Читаю файл…');
+  try{
+    const src=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+    if(ticket===sequence)display(src,file.name,length,limit);
+  }catch{
+    if(ticket===sequence)reset('Не удалось прочитать файл как UTF-8. Пересохраните SRT в UTF-8 и повторите.');
+  }
+});
+$('example').addEventListener('click',()=>{
+  sequence++;
+  display('1\n00:00:00,000 --> 00:00:02,000\nВступление.\n\n2\n00:00:01,500 --> 00:00:02,400\nЗа эту секунду надо прочитать слишком длинную строку.\n\n3\n00:00:03,000 --> 00:00:05,000\nФинал.','Учебный пример',4,17);
+});
+for(const id of ['src','length','cps'])$(id).addEventListener('input',()=>{
+  sequence++; reset('Нажмите «Проверить файл», чтобы обновить результат.');
+});
+$('download').addEventListener('click',()=>{
+  if(!report)return;
+  const url=URL.createObjectURL(new Blob([report],{type:'text/plain;charset=utf-8'})), link=document.createElement('a');
+  link.href=url;link.download='inco-srt-report.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+});
+</script></body></html>
