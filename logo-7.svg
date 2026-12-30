@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64">
+  <!-- Изменение от 10.12.2026: монограмма AS по варианту № 9 | Фирменный знак ASG INCO | Кто внес: Алина -->
+  <defs>
+    <linearGradient id="deep-space" x1="0" y1="0" x2="0.35" y2="1">
+      <stop stop-color="#60D8F0"/>
+      <stop offset=".56" stop-color="#8DB7FF"/>
+      <stop offset="1" stop-color="#5482F3"/>
+    </linearGradient>
+    <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="64">
+      <rect width="96" height="64" fill="white"/>
+      <path d="M0 50 96 24v4L0 56Z" fill="black"/>
+    </mask>
+  </defs>
+  <g fill="url(#deep-space)" mask="url(#cut)">
+    <path d="M3 53 34 15Q37 11 43 11h10L44 43l-11 5 5-18-14 17-11 6Z"/>
+    <path d="M93 11 85 21H69q-4 0-5 3t3 3h7q15 0 12 11-2 10-17 13l-39 4 14-10 23-3q5-1 6-4t-4-3h-9q-13 0-9-10 5-14 21-14Z"/>
+  </g>
+</svg>
