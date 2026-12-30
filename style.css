@@ -144,3 +144,6 @@ main > .hero h1{font-family:'Geologica',var(--type),Arial,sans-serif}
 .updates .visual-note{font-size:13px;color:var(--muted);margin:12px 0 0}
 @media(min-width:701px) and (max-width:1100px){.updates .updates-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.brand-symbol .brand-mark{width:45px}.featured-visual{grid-template-columns:minmax(0,1fr);gap:16px;padding:14px}.updates .updates-list{grid-template-columns:minmax(0,1fr);gap:16px}.updates-list article>h3{font-size:21px}}
+
+/* Desktop V7: keep hero actions clear of the right-hand wave. */
+@media(min-width:701px){main>.hero .actions{max-width:calc(40.85vw - 40px)}}
