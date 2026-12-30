@@ -74,6 +74,22 @@ function render(){
   if(key==='contacts') main.insertAdjacentHTML('beforeend', `<section class="shop"><h2>Публичные каналы</h2><div class="shop-grid"><article class="shop-card"><h3>Поддержка приложений</h3><p>Электронная почта, указанная в официальных карточках RuStore.</p><a class="shop-link" href="mailto:incohab75@gmail.com">incohab75@gmail.com</a></article><article class="shop-card"><h3>Наши публикации</h3><p>Новости и материалы INCO.</p><a class="shop-link" href="https://dzen.ru/id/6985e8736597552f8ac927c5" target="_blank" rel="noopener noreferrer">Дзен</a></article></div><p>Коммерческие реквизиты и канал заказа будут размещены отдельно после согласования.</p></section>`);
   figure(main.querySelector('canvas'),key);
 }
-addEventListener('hashchange',()=>{render();scrollTo(0,0);});
+// Preserve the destination announcement after SPA navigation without stealing initial focus.
+const homeTitle = document.title;
+function announceRoute(moveFocus = false) {
+  const heading = main.querySelector('h1');
+  if (!heading) return;
+  const key = location.hash.slice(1);
+  const title = heading.textContent.trim();
+  document.title = Object.hasOwn(sections, key)
+    ? (title.endsWith('ASG INCO') ? title : title + ' | ASG INCO')
+    : homeTitle;
+  if (moveFocus) {
+    heading.tabIndex = -1;
+    heading.focus({preventScroll:true});
+  }
+}
+addEventListener('hashchange',()=>{render();scrollTo(0,0);announceRoute(true);});
 addEventListener('resize',()=>{const canvas=main.querySelector('canvas');if(canvas){cancelAnimationFrame(frame);figure(canvas,location.hash.slice(1));}});
 render();
+announceRoute();
